@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ipv4/ipv6? · warpgen</title>
+<meta name="description" content="Что выбрать: ipv4 или ipv6 для конфига Cloudflare WARP. Автопроверка, работает ли ipv6 на твоей сети.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+
+<div class="top">
+  <h1 style="letter-spacing: -2px;">🌤️ warpgen</h1>
+  <nav class="nav" aria-label="навигация">
+    <a class="chip" href="/index.html">сделать конфиг</a>
+    <a class="chip" href="/whatisit.html">что это</a>
+    <a class="chip active" href="/ipv6.html">ipv4/ipv6?</a>
+    <span id="cf-status" class="chip" hidden title="данные Cloudflare-входа сохранены в куки на этом устройстве">✔ Cloudflare</span>
+  </nav>
+</div>
+
+<p class="mute">Какой протокол выбрать и есть ли у тебя IPv6?</p>
+
+<div class="divider" aria-hidden="true"><span>✦</span></div>
+
+<section id="ipv6">
+  <h2>IPv4 или IPv6?</h2>
+  <p>Коротко: попробуй сначала IPv4, если не будет подключаться — бери <b>IPv6</b>: такие конфиги
+  реже попадают под общие блокировки, и оператору сложнее отличить WARP
+  от обычного трафика.</p>
+  <p>Если IPv6 в сети нет (бывает на мобильных), а через IPv4 подключение не работает, то, к сожалению, ничего не сделать. Запасной путь — режим VLESS на главной: он ходит по TLS и реже ловится блокировками.</p>
+  <p><button type="button" id="check-ipv6" class="btn">IPV6 CHECKER MEGA TOOL</button></p>
+  <p id="ipv6-result" class="status" hidden></p>
+  <p class="hint">Проверка идёт через IPv6-only адреса (icanhazip + ipify):
+  если сеть не умеет IPv6, запрос просто не пройдёт. Это проверка TCP/HTTPS,
+  а WARP ходит по UDP — если IPv6 есть, но подключение не идёт, дело может
+  быть в блокировке именно UDP-трафика.</p>
+</section>
+
+<div class="divider" aria-hidden="true"><span>✦</span></div>
+
+<p class="mute">Свободная лицензия: сайт можно клонировать, менять
+и распространять — только на некоммерческой основе.</p>
+
+</main>
+<script src="/ipv6.js"></script>
+<script type="module" src="/vless.js"></script>
+</body>
+</html>

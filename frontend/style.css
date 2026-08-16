@@ -1,0 +1,260 @@
+/* warp:// — сделано руками. палитра и дух: plastic-idolatry.com/erik,
+ * узкая колонка: wiki.xxiivv.com. без фреймворков, без шрифтов, без cdn. */
+
+:root {
+  --bg: #111111;
+  --fg: #f0f0f0;
+  --link: #ffffff;
+  --dim: #9a9a9a;
+  --edge: #404040;
+  --err: #ff7a7a;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: Verdana, Geneva, Tahoma, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+main {
+  max-width: 840px;
+  margin: 32px auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .2rem;
+}
+.top h1 { margin: 0; }
+
+.nav {
+  display: flex;
+  gap: .4rem;
+}
+
+a:link, a:visited, a:active { color: var(--link); text-decoration: none; }
+a:hover { color: var(--fg); text-decoration: underline; }
+
+h1 { font-size: 1.6rem; margin: 0 0 .2rem; letter-spacing: .05em; }
+h2 { font-size: 1rem; margin: 1.4rem 0 .5rem; color: var(--link); }
+
+.mute { color: var(--dim); }
+.hint { color: var(--dim); font-size: .9em; }
+.err { color: var(--err); }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  margin: 1.3rem 0;
+  color: var(--dim);
+  user-select: none;
+}
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--edge);
+}
+.divider span { line-height: 1; }
+
+.chip, .btn {
+  background: none;
+  border: 1px solid var(--edge);
+  color: var(--fg);
+  font: inherit;
+  font-size: 15px;
+  padding: .35rem .8rem;
+  cursor: pointer;
+}
+.chip.active { background: var(--link); border-color: var(--link); color: var(--bg); }
+.chip:hover:not(.active), .btn:hover { border-color: var(--link); }
+.chips { display: inline-flex; flex-wrap: wrap; gap: .35rem; }
+
+/* чипы-ссылки в навбаре: без стандартных цветов ссылок */
+a.chip:link, a.chip:visited { color: var(--fg); text-decoration: none; }
+a.chip:hover { text-decoration: none; }
+a.chip.active:link, a.chip.active:visited { color: var(--bg); }
+
+/* индикатор «✔ Cloudflare»: клик открывает меню */
+.cf-wrap { position: relative; }
+#cf-status { cursor: pointer; }
+#cf-status.ok { color: #ff9800; border-color: #ff9800; }
+#cf-status.ok:hover { border-color: #ffcc80; color: #ffcc80; }
+.cf-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 12rem;
+  background: var(--bg);
+  border: 1px solid #ff9800;
+  padding: .25rem;
+}
+.cf-menu[hidden] { display: none; }
+.cf-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  font: inherit;
+  padding: .35rem .55rem;
+  cursor: pointer;
+}
+.cf-menu button:hover { background: var(--link); color: var(--bg); }
+
+.btn { border-color: var(--link); color: var(--link); }
+.btn:hover { background: var(--link); color: var(--bg); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.status { color: var(--link); }
+
+img#qr, img#vless-qr {
+  display: block;
+  width: min(100%, 420px);
+  height: auto;
+  margin: .5rem auto;
+  border: 1px solid var(--edge);
+  background: #fff;
+  padding: .5rem;
+  image-rendering: pixelated;
+}
+
+/* модалка входа через Cloudflare */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, .65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.modal[hidden] { display: none; } /* иначе display:flex перебивает атрибут hidden */
+.modal-box {
+  position: relative;
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  width: min(100%, 520px);
+  padding: 1.1rem 1.3rem 1.2rem;
+}
+.modal-box h2 { margin-top: 0; }
+.modal-close {
+  position: absolute;
+  top: .3rem;
+  right: .5rem;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: .3rem .5rem;
+}
+.modal-close:hover { color: var(--fg); }
+#vless-link {
+  width: 100%;
+  background: #0a0a0a;
+  border: 1px solid var(--edge);
+  color: var(--fg);
+  font: inherit;
+  padding: .4rem .5rem;
+}
+#vless-link:focus { outline: 1px solid var(--link); }
+
+#vless-result pre {
+  background: #0a0a0a;
+  border: 1px solid var(--edge);
+  padding: .6rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+#vless-result details { margin: .8rem 0; }
+#vless-result summary { cursor: pointer; color: var(--dim); }
+#vless-result summary:hover { color: var(--link); }
+
+.tabs button {
+  background: none;
+  border: none;
+  color: var(--dim);
+  font: inherit;
+  padding: 0 .6rem 0 0;
+  cursor: pointer;
+}
+.tabs button.active { color: var(--fg); }
+.tabs button:hover { color: var(--link); }
+
+pre#conf {
+  background: #0a0a0a;
+  border: 1px solid var(--edge);
+  padding: .8rem;
+  margin: .5rem 0;
+  overflow: auto;
+  max-height: 20rem;
+  white-space: pre;
+}
+
+.actions { margin: .6rem 0; }
+.actions .btn { margin-right: .5rem; }
+
+table {
+  border-collapse: collapse;
+  margin: .8rem 0;
+  font-size: .9em;
+  width: 100%;
+}
+th, td {
+  border: 1px solid var(--edge);
+  padding: .35rem .5rem;
+  text-align: left;
+  vertical-align: top;
+}
+th { color: var(--link); }
+
+ol {
+  margin: .5rem 0 .8rem;
+  padding-left: 1.3rem;
+}
+ol li { margin: .3rem 0; }
+
+#jumpscare {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: transparent;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+#jumpscare.show { display: flex; }
+#jumpscare.hide { opacity: 0; transition: opacity .4s; }
+#jumpscare-sticker {
+  width: 100vw;
+  height: 100vh;
+  background-image: url('/foxy-sprite.png');
+  background-repeat: no-repeat;
+  background-size: 1400vw 100vh; /* 14 кадров, каждый по 100vw */
+  background-position-x: 0;
+}
+#jumpscare-sticker.play {
+  animation: jumpscare-play 700ms steps(13) forwards;
+}
+@keyframes jumpscare-play {
+  from { background-position: 0 0; }
+  to { background-position: -1300vw 0; } /* 13 шагов по 100vw, 14-й кадр держит forwards */
+}
