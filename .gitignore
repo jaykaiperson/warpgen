@@ -7,3 +7,5 @@ backend/.env
 HANDOFF*.md
 .DS_Store
 *.log
+web/.next/
+web/out/

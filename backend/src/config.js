@@ -90,7 +90,7 @@ export function buildClashYaml(o) {
   const dns = (o.dns || []).map((d) => `'${d}'`).join(', ');
   const lines = [
     'proxies:',
-    '- name: WARP',
+    '- name: fortochka',
     '  type: wireguard',
     `  private-key: ${o.privateKey}`,
     `  server: ${host}`,
@@ -130,7 +130,7 @@ export function buildClashYaml(o) {
  * ссылке vpn:// («Открыть в AmneziaVPN»); QR остаётся на сыром .conf — тот
  * формат сканер импортит, а имя ставит автоматически («Server N»).
  */
-export const WARP_NAME = '☁️ WARP';
+export const WARP_NAME = 'форточка';
 
 export function buildAmneziaJson(o, rawConfig) {
   const { host, port } = splitEndpoint(o.endpoint);

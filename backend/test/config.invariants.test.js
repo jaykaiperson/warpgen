@@ -115,7 +115,7 @@ test('clash: reserved bytes на проводе, junk-опции и обе се�
     reserved: [98, 240, 210],
     junk: { jc: 5, jmin: 60, jmax: 300 },
   });
-  assert.ok(yaml.includes('- name: WARP'));
+  assert.ok(yaml.includes('- name: fortochka'));
   assert.ok(yaml.includes('  type: wireguard'));
   assert.ok(yaml.includes('  server: 162.159.192.1'));
   assert.ok(yaml.includes('  port: 2408'));
@@ -131,7 +131,7 @@ test('clash: reserved absent -> [0, 0, 0]', () => {
   assert.ok(buildClashYaml(BASE).includes('reserved: [0, 0, 0]'));
 });
 
-test('amnezia json: несёт имя ☁️ WARP и зеркалит extractWireGuardConfig', () => {
+test('amnezia json: несёт имя форточка и зеркалит extractWireGuardConfig', () => {
   const rawConfig = buildAmneziaConf({
     ...BASE,
     junk: { jc: 5, jmin: 60, jmax: 300 },

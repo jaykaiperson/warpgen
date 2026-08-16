@@ -1,4 +1,4 @@
-// server.js — Express: static frontend + POST /api/generate + /healthz.
+// server.js — Express: Next export (web/out) + POST /api/generate + /healthz.
 // One process serves both the page and the API (no CORS, same origin).
 // Request bodies are never logged (they contain WG private keys).
 
@@ -16,11 +16,13 @@ import { generateI1Hex } from './cps.js';
 import { qrDataUrl } from './qr.js';
 import { buildVpnLink } from './vpnlink.js';
 import { createRateLimit } from './ratelimit.js';
-import { createCfProxy, parseCookies } from './cf-proxy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
-const FRONTEND_DIR = path.join(ROOT, 'frontend');
+const WEB_DIR = path.join(ROOT, 'web', 'out');
+if (!fs.existsSync(path.join(WEB_DIR, 'index.html'))) {
+  throw new Error('web/out missing — run: cd web && npm i && npm run build');
+}
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -43,41 +45,19 @@ app.use((_req, res, next) => {
   next();
 });
 
-// --- honest date stamp (server time at startup; style-spec: "дата реальная") ---
+// --- honest date stamp (server time at startup) ---
 const MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const dateStamp = () => {
   const d = new Date();
   return `${String(d.getDate()).padStart(2, '0')} ${MONTHS_RU[d.getMonth()]} ${d.getFullYear()}`;
 };
 const STAMP_DATE = dateStamp();
-const indexHtml = fs
-  .readFileSync(path.join(FRONTEND_DIR, 'index.html'), 'utf8')
-  .replaceAll('{{DATE}}', STAMP_DATE)
-  .replaceAll('{{VERSION}}', VERSION);
 
 // --- rate limit: per-IP + global sliding window ---
 const ratelimit = createRateLimit({
   perIp: Number(process.env.RATE_LIMIT_PER_IP || 10),
   global: Number(process.env.RATE_LIMIT_GLOBAL || 30),
 });
-
-// --- Cloudflare account flow (VLESS): a stateless passthrough. ---
-// The user's token lives only in an HttpOnly cookie; this process stores nothing
-// (see cf-proxy.js for the full privacy contract). Separate, looser limits so a
-// single deploy burst (~6 CF calls) is not throttled like WARP registration.
-// OAuth-клиент «Войти через Cloudflare» (public client, PKCE). client_id
-// публичный — не секрет. Если CF_OAUTH_CLIENT_ID не задан, кнопка входа
-// остаётся неактивной («Вход пока недоступен»).
-const cf = createCfProxy({
-  oauth: {
-    clientId: process.env.CF_OAUTH_CLIENT_ID || '',
-    redirectUri: process.env.CF_OAUTH_REDIRECT_URI || 'https://warpgen.jaykai.ch/oauth-callback',
-    scopes: (process.env.CF_OAUTH_SCOPES || 'workers-scripts.write workers-scripts.read account-settings.read offline_access')
-      .split(/\s+/).filter(Boolean),
-  },
-});
-const cfLoginLimit = createRateLimit({ perIp: 8, global: 60, windowMs: 60_000 });
-const cfProxyLimit = createRateLimit({ perIp: 80, global: 300, windowMs: 60_000 });
 
 // --- FIFO queue, concurrency cap, per-task wait timeout ---
 const CONCURRENCY = 2;
@@ -153,7 +133,7 @@ async function mintConfig({ preset, family, junk }) {
       // отклоняет vpn:// в QR («недопустимый QR-код»), а сырой текст импортит.
       // (vpn:// остаётся как глубокая ссылка «открыть в AmneziaVPN»).
       // QR для каждого формата: amnezia (с junk/I1) / plain (без обфускации) / clash.
-      // глубокая ссылка несёт Amnezia-JSON с именем «☁️ WARP» (extractConfigFromData
+      // глубокая ссылка несёт Amnezia-JSON с именем «форточка» (extractConfigFromData
       // принимает base64(zlib(json)) и сохраняет description); QR остаётся на сыром
       // .conf — сканер требует именно его (base64(zlib(.conf)) он отвергает).
       const vpn_uri = buildVpnLink(buildAmneziaJson(shared, config));
@@ -192,7 +172,7 @@ async function mintConfig({ preset, family, junk }) {
     // RU-линия SNI-режет TLS до api.cloudflareclient.com (WARP_NETWORK) —
     // регистрируемся через временный бутстрап-туннель (транспорт, не роут).
     if (err.code === 'WARP_NETWORK') {
-      console.log('[warpgen] reg через бутстрап-туннель (прямой путь SNI-фильтрован)');
+      console.log('[fortochka] reg через бутстрап-туннель (прямой путь SNI-фильтрован)');
       return await withApiTunnel(mint);
     }
     throw err;
@@ -202,12 +182,12 @@ async function mintConfig({ preset, family, junk }) {
 const PRESETS = new Set(['auto', 'mobile', 'desktop', 'ipv6', 'classic']);
 
 const RU_ERRORS = {
-  WARP_401: 'регистрация не прошла, попробуй ещё раз',
-  WARP_429: 'cloudflare ограничивает запросы — подожди минуту',
-  WARP_403: 'cloudflare отклонил запрос, попробуй ещё раз',
-  WARP_NETWORK: 'cloudflare не отвечает, попробуй через минуту',
-  WARP_BAD: 'что-то поменялось в api cloudflare',
-  WARP_HTTP: 'cloudflare ответил ошибкой, попробуй ещё раз',
+  WARP_401: 'не получилось, попробуй ещё раз',
+  WARP_429: 'сервер просит подождать минуту',
+  WARP_403: 'не получилось, попробуй ещё раз',
+  WARP_NETWORK: 'сейчас не выходит, попробуй через минуту',
+  WARP_BAD: 'что-то сломалось, попробуй ещё раз',
+  WARP_HTTP: 'не получилось, попробуй ещё раз',
 };
 
 function mapError(err) {
@@ -218,49 +198,34 @@ function mapError(err) {
     return { status, message: RU_ERRORS[err.code] || 'не получилось, попробуй ещё раз' };
   }
   if (err instanceof BootstrapError) {
-    return { status: 502, message: 'cloudflare не отвечает (даже через туннель), попробуй ещё раз' };
+    return { status: 502, message: 'сейчас не выходит, попробуй ещё раз' };
   }
-  console.error('[warpgen] unexpected:', err && err.message ? err.message : err);
+  console.error('[fortochka] unexpected:', err && err.message ? err.message : err);
   return { status: 500, message: 'внутренняя ошибка сервера' };
 }
 
 // --- routes ----------------------------------------------------------------
-// tiny cookie reader (we set 4 cookies for the CF flow; no cookie-parser dep)
-app.use((req, _res, next) => {
-  req.cookies = parseCookies(req.headers.cookie);
-  next();
-});
-
-// Cloudflare account flow (VLESS). The proxy must come before the global JSON
-// parser: it passes multipart deploy bodies through as raw bytes.
-// rate limit ПЕРЕД парсингом тела: иначе неавторизованный флуд буферизовал бы
-// до 256kb на запрос, не расходуя лимит. Guard (лимит) -> парсер -> handler.
-const cfLimited = (limiter) => (req, res, next) => {
-  const rl = limiter.check(req.ip || 'unknown');
-  if (!rl.allowed) return res.status(429).json({ error: 'слишком много запросов — подожди минуту' });
-  return next();
-};
-// все методы (GET/POST/PUT/DELETE) — клиент сам передаёт метод через request
-app.all('/api/cf/proxy', cfLimited(cfProxyLimit), express.raw({ type: () => true, limit: '256kb' }), cf.proxy);
-app.post('/api/cf/logout', cfLimited(cfLoginLimit), cf.logout);
-app.get('/api/cf/status', cf.status);
-app.get('/api/cf/oauth', cf.oauthConfig);
-app.post('/api/cf/oauth-exchange', cfLimited(cfLoginLimit), express.json({ limit: '16kb' }), cf.oauthExchange);
-
-// the deployable VLESS worker script — a static asset for the frontend
-const vlessWorker = fs.readFileSync(path.join(__dirname, '..', 'vless-worker.js'), 'utf8');
-app.get('/vless-worker.js', (_req, res) =>
-  res.type('application/javascript').set('Cache-Control', 'no-store').send(vlessWorker));
-
 app.use(express.json({ limit: '16kb' }));
 
-app.use(express.static(FRONTEND_DIR, { index: false, maxAge: STATIC_MAXAGE }));
-// CF redirect_uri is extensionless `/oauth-callback`. express.static will not
-// map that to oauth-callback.html (no extensions:['html']).
-const oauthCallbackHtml = fs.readFileSync(path.join(FRONTEND_DIR, 'oauth-callback.html'), 'utf8');
-app.get('/oauth-callback', (_req, res) =>
-  res.type('html').set('Cache-Control', 'no-store').send(oauthCallbackHtml));
-app.get('/', (_req, res) => res.type('html').set('Cache-Control', 'no-store').send(indexHtml));
+app.use(express.static(WEB_DIR, {
+  index: false,
+  maxAge: STATIC_MAXAGE,
+  extensions: ['html'],
+}));
+function pageFile(reqPath) {
+  const name = reqPath === '/' ? 'index' : reqPath.replace(/^\/+|\/+$/g, '');
+  const candidates = [
+    path.join(WEB_DIR, `${name}.html`),
+    path.join(WEB_DIR, name, 'index.html'),
+  ];
+  return candidates.find((f) => fs.existsSync(f)) || null;
+}
+
+app.get(['/', '/whatisit', '/ipv6'], (req, res) => {
+  const file = pageFile(req.path);
+  if (!file) return res.status(404).type('html').send('not found');
+  res.type('html').set('Cache-Control', 'no-store').send(fs.readFileSync(file, 'utf8'));
+});
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
@@ -278,11 +243,11 @@ app.post('/api/generate', async (req, res) => {
 
   try {
     const result = await enqueue(() => mintConfig({ preset, family, junk }));
-    console.log(`[warpgen] ok ip=${ip} preset=${preset} family=${family} junk=${junk} endpoint=${result.endpoint}`);
+    console.log(`[fortochka] ok ip=${ip} preset=${preset} family=${family} junk=${junk} endpoint=${result.endpoint}`);
     res.json(result);
   } catch (err) {
     const { status, message } = mapError(err);
-    console.log(`[warpgen] err ip=${ip} preset=${preset} status=${status} msg=${message}`);
+    console.log(`[fortochka] err ip=${ip} preset=${preset} status=${status} msg=${message}`);
     res.status(status).json({ error: message });
   }
 });
@@ -294,10 +259,10 @@ app.use((err, _req, res, _next) => {
   if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') {
     return res.status(400).json({ error: 'невалидный запрос' });
   }
-  console.error('[warpgen] middleware:', err.message || err);
+  console.error('[fortochka] middleware:', err.message || err);
   res.status(500).json({ error: 'внутренняя ошибка сервера' });
 });
 
 app.listen(PORT, HOST, () => {
-  console.log(`[warpgen] ${VERSION} · ${STAMP_DATE} · http://${HOST}:${PORT}`);
+  console.log(`[fortochka] ${VERSION} · ${STAMP_DATE} · http://${HOST}:${PORT}`);
 });
