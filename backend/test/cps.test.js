@@ -1,6 +1,6 @@
 // cps.test.js — I1 (QUIC Initial) camouflage packet sanity.
 //
-// 2026-08-16 empirical finding (RU home line AS42610 / 5.228.80.80, VPN off):
+// 2026-08-16 empirical finding (RU home line, VPN off):
 // the RU DPI content-checks the I1 blob — single-byte flips of the DCID or of
 // ~payload offset 1000 fail, whole-blob randomization fails even keeping the
 // DCID. The ONLY known-good input is the exact ImMALWARE blob below, so

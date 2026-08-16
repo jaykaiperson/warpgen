@@ -3,7 +3,7 @@
 // RU operator DPI fingerprints WireGuard-over-UDP. A QUIC-Initial-looking
 // datagram (I1) sent as the first packet of the flow makes the DPI classify
 // it as QUIC and let the junk-padded WARP handshake + data through
-// (verified 2026-08-16 from a 5.228.80.80 home line, VPN off).
+// (verified 2026-08-16 on a RU home line, VPN off).
 //
 // WHY A FIXED BLOB, NOT A GENERATED ONE (empirical, same line):
 //   - ImMALWARE's fixed blob below → data-plane IPv4+IPv6 PASS.
