@@ -1,3 +1,29 @@
+export function waitForQrcode(ms = 4000) {
+  if (typeof window === 'undefined') return Promise.reject(new Error('qr'));
+  if (window.qrcode) return Promise.resolve(window.qrcode);
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    const finish = (ok) => {
+      if (window.qrcode) resolve(window.qrcode);
+      else if (!ok) reject(new Error('qr'));
+    };
+    const tick = () => {
+      if (window.qrcode) return resolve(window.qrcode);
+      if (Date.now() - start > ms) return reject(new Error('qr'));
+      requestAnimationFrame(tick);
+    };
+    let script = document.querySelector('script[src="/qrcode-gen.js"]');
+    if (!script) {
+      script = document.createElement('script');
+      script.src = '/qrcode-gen.js';
+      script.onload = () => finish(true);
+      script.onerror = () => reject(new Error('qr'));
+      document.head.appendChild(script);
+    }
+    tick();
+  });
+}
+
 export function qrDataUrl(text, pixelSize = 840) {
   const qrcode = typeof window !== 'undefined' ? window.qrcode : null;
   if (!qrcode) throw new Error('qr');

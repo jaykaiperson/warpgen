@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { qrDataUrl, copyText } from '../lib/qr.js';
+import { qrDataUrl, waitForQrcode, copyText } from '../lib/qr.js';
 import { loadAwg, saveAwg } from '../lib/persist.js';
 import { checkUserNetwork } from '../lib/netcheck.js';
 
@@ -11,19 +11,13 @@ export default function HomeClient() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [awg, setAwg] = useState(null);
-  const [tab, setTab] = useState('config');
   const [net, setNet] = useState(null);
   const checking = net == null;
   const locked = checking || busy;
 
   useEffect(() => {
     const saved = loadAwg();
-    if (saved) {
-      const qr_data_uris = {};
-      try { qr_data_uris.config = qrDataUrl(saved.config); } catch { /* */ }
-      try { if (saved.clashConfig) qr_data_uris.clashConfig = qrDataUrl(saved.clashConfig); } catch { /* */ }
-      setAwg({ ...saved, qr_data_uris });
-    }
+    if (saved) restoreSaved(saved).catch(() => setAwg(saved));
     checkUserNetwork().then((n) => {
       setNet(n);
       if (n.ipv4Ok) setFamily('ipv4');
@@ -35,6 +29,16 @@ export default function HomeClient() {
       setFamily('ipv4');
     });
   }, []);
+
+  async function restoreSaved(saved) {
+    const qr_data_uris = { ...(saved.qr_data_uris || {}) };
+    setAwg({ ...saved, qr_data_uris });
+    try { await waitForQrcode(); } catch { /* */ }
+    try { if (saved.config && !qr_data_uris.config) qr_data_uris.config = qrDataUrl(saved.config); } catch { /* */ }
+    const next = { config: saved.config, qr_data_uris, endpoint: saved.endpoint };
+    setAwg(next);
+    saveAwg(next);
+  }
 
   async function generate() {
     setBusy(true);
@@ -52,10 +56,14 @@ export default function HomeClient() {
         throw new Error(msg);
       }
       const data = await res.json();
-      setAwg(data);
-      setTab('config');
+      const next = {
+        config: data.config,
+        qr_data_uris: { config: data.qr_data_uris?.config },
+        endpoint: data.endpoint,
+      };
+      setAwg(next);
       setStatus('');
-      saveAwg(data);
+      saveAwg(next);
     } catch (e) {
       setStatus('');
       setError(e.message || 'Не получилось');
@@ -64,7 +72,6 @@ export default function HomeClient() {
     }
   }
 
-  const awgText = awg ? awg[tab] : '';
   const canVpn = !checking && !!net?.canVpn;
   const checkClass = checking ? ' is-checking' : canVpn ? ' status-ok' : ' status-bad';
   const checkText = checking
@@ -119,7 +126,7 @@ export default function HomeClient() {
 
       <p>
         <button type="button" className="btn" disabled={locked || !canVpn} onClick={generate}>
-          {busy ? 'Делаю…' : 'Сгенерировать QR'}
+          {busy ? 'Делаю…' : awg ? 'Перегенерировать QR' : 'Сгенерировать QR'}
         </button>
       </p>
       {status && !checking && <p className="status">{status}</p>}
@@ -128,25 +135,20 @@ export default function HomeClient() {
       {awg && (
         <section>
           <h2>Готово</h2>
-          <p className="hint">
-            Скачай приложение AmneziaWG, нажми плюс и наведи камеру на картинку. Введи любое название для профиля.
-          </p>
-          {awg.qr_data_uris?.[tab] && <img className="qr" alt="QR" src={awg.qr_data_uris[tab]} width={420} height={420} />}
-          <p className="tabs">
-            <button type="button" className={tab === 'config' ? 'active' : ''} onClick={() => setTab('config')}>Для телефона</button>
-            <button type="button" className={tab === 'clashConfig' ? 'active' : ''} onClick={() => setTab('clashConfig')}>Файл</button>
-          </p>
-          <pre className="box">{awgText}</pre>
+          <p className="hint">Приложение AmneziaWG — плюс и камера на картинку.</p>
+          {awg.qr_data_uris?.config && (
+            <img className="qr" alt="QR AmneziaWG" src={awg.qr_data_uris.config} width={420} height={420} />
+          )}
+          <pre className="box">{awg.config}</pre>
           <p className="actions">
-            <button type="button" className="btn" onClick={() => copyText(awgText)}>Скопировать</button>
+            <button type="button" className="btn" onClick={() => copyText(awg.config)}>Скопировать</button>
             <button type="button" className="btn" onClick={() => {
               const a = document.createElement('a');
-              a.href = URL.createObjectURL(new Blob([awgText], { type: 'text/plain;charset=utf-8' }));
-              a.download = tab === 'config' ? 'fortochka.conf' : 'fortochka.yaml';
+              a.href = URL.createObjectURL(new Blob([awg.config], { type: 'text/plain;charset=utf-8' }));
+              a.download = 'fortochka.conf';
               a.click();
               URL.revokeObjectURL(a.href);
             }}>Скачать</button>
-            {tab === 'config' && awg.vpn_uri && <a href={awg.vpn_uri}>Открыть в приложении</a>}
           </p>
         </section>
       )}

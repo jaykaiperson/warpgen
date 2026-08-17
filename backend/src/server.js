@@ -11,7 +11,7 @@ import { generateWarpKeypair } from './crypto.js';
 import { registerWarpClient, WarpError } from './warp.js';
 import { withApiTunnel, BootstrapError } from './bootstrap.js';
 import { resolveParams } from './randomize.js';
-import { buildAmneziaConf, buildPlainConf, buildClashYaml, buildAmneziaJson } from './config.js';
+import { buildAmneziaConf, buildAmneziaJson } from './config.js';
 import { generateI1Hex } from './cps.js';
 import { qrDataUrl } from './qr.js';
 import { buildVpnLink } from './vpnlink.js';
@@ -110,10 +110,6 @@ async function mintConfig({ preset, family, junk }) {
       try {
         const reg = await registerWarpClient(keypair.publicKey);
         const params = resolveParams({ preset, family, junk });
-      // reserved = config.client_id (3 bytes), не токен регистрации. WARP
-      // роутит и zero-reserved (проверено), reserved оставляем только для
-      // Clash — тот формат умеет его нести.
-      const reserved = reg.reserved?.bytes || null;
       // I1 = рандомный QUIC Initial: обходит RU DPI (классифицирует поток
       // как QUIC -> data-plane IPv4+IPv6 проходит). Нужен ТОЛЬКО вместе с junk.
       const i1 = junk ? generateI1Hex() : null;
@@ -123,39 +119,22 @@ async function mintConfig({ preset, family, junk }) {
         addressV4: reg.addressV4,
         addressV6: reg.addressV6,
         peerPublicKey: reg.peerPublicKey,
-        reserved,
         i1,
       };
       const config = buildAmneziaConf(shared);
-      const plainConfig = buildPlainConf(shared);
-      const clashConfig = buildClashYaml(shared);
-      // QR кодирует РАВНЫЙ конфиг-текст, не vpn://: сканер AmneziaVPN
-      // отклоняет vpn:// в QR («недопустимый QR-код»), а сырой текст импортит.
-      // (vpn:// остаётся как глубокая ссылка «открыть в AmneziaVPN»).
-      // QR для каждого формата: amnezia (с junk/I1) / plain (без обфускации) / clash.
-      // глубокая ссылка несёт Amnezia-JSON с именем «форточка» (extractConfigFromData
-      // принимает base64(zlib(json)) и сохраняет description); QR остаётся на сыром
-      // .conf — сканер требует именно его (base64(zlib(.conf)) он отвергает).
+      // QR кодирует РАВНЫЙ .conf, не vpn://: сканер Amnezia отклоняет vpn://.
       const vpn_uri = buildVpnLink(buildAmneziaJson(shared, config));
-      // config-конфиг впритык к лимиту QR (v40-L = 2953 байта): переполнение
-      // (длинный addressV6/DNS/I1) не должно ронять генерацию в 500 — понятная
-      // ошибка вместо этого. plain/clash в разы меньше лимита.
       const qr_data_uris = {
         config: await qrDataUrl(config).catch(() => {
           throw new ApiError(422, 'конфиг получился слишком большим для QR — попробуй ещё раз');
         }),
-        plainConfig: await qrDataUrl(plainConfig),
-        clashConfig: await qrDataUrl(clashConfig),
       };
       return {
         config,
-        plainConfig,
-        clashConfig,
         qr_data_uris,
         vpn_uri,
         preset,
         endpoint: params.endpoint,
-        reserved,
       };
     } catch (err) {
       // 401 = key reuse — retry once with a fresh keypair.

@@ -3,7 +3,6 @@
 // Jc -> Jmin -> Jmax -> S1..S4 -> H1..H4, MTU must be present, and
 // no `Reserved` line (amneziawg-android rejects unknown keys).
 // S/H MUST be 0 and 1..4 for WARP (stock WireGuard) — never the mesh values.
-// Clash/Hiddify/Happ get reserved bytes separately — that format can carry them.
 
 export const WARP_PUBLIC_KEY = 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=';
 
@@ -57,68 +56,6 @@ export function buildAmneziaConf(o) {
   lines.push('AllowedIPs = 0.0.0.0/0, ::/0');
   lines.push(`Endpoint = ${o.endpoint}`);
   lines.push(`PersistentKeepalive = ${o.keepalive}`);
-  lines.push('');
-  return lines.join('\n');
-}
-
-/** Same config without junk/S/H lines — for official WireGuard clients. */
-export function buildPlainConf(o) {
-  const lines = ['[Interface]'];
-  lines.push(`PrivateKey = ${o.privateKey}`);
-  lines.push(`Address = ${o.addressV4}/32${o.addressV6 ? `, ${o.addressV6}/128` : ''}`);
-  lines.push(`DNS = ${o.dns.join(', ')}`);
-  lines.push(`MTU = ${o.mtu}`);
-  lines.push('');
-  lines.push('[Peer]');
-  lines.push(`PublicKey = ${o.peerPublicKey}`);
-  lines.push('AllowedIPs = 0.0.0.0/0, ::/0');
-  lines.push(`Endpoint = ${o.endpoint}`);
-  lines.push(`PersistentKeepalive = ${o.keepalive}`);
-  lines.push('');
-  return lines.join('\n');
-}
-
-/**
- * Clash / Mihomo / Hiddify / Happ YAML. This is the format that can actually
- * put config.client_id on the wire (reserved: [a, b, c]).
- */
-export function buildClashYaml(o) {
-  const { host, port } = splitEndpoint(o.endpoint);
-  const reserved = Array.isArray(o.reserved) && o.reserved.length === 3
-    ? o.reserved
-    : [0, 0, 0];
-  const dns = (o.dns || []).map((d) => `'${d}'`).join(', ');
-  const lines = [
-    'proxies:',
-    '- name: fortochka',
-    '  type: wireguard',
-    `  private-key: ${o.privateKey}`,
-    `  server: ${host}`,
-    `  port: ${port}`,
-    `  ip: ${o.addressV4}`,
-  ];
-  if (o.addressV6) lines.push(`  ipv6: ${o.addressV6}`);
-  lines.push(`  public-key: ${o.peerPublicKey}`);
-  lines.push("  allowed-ips: ['0.0.0.0/0', '::/0']");
-  lines.push(`  reserved: [${reserved.join(', ')}]`);
-  lines.push('  udp: true');
-  lines.push(`  mtu: ${o.mtu}`);
-  lines.push('  remote-dns-resolve: true');
-  if (dns) lines.push(`  dns: [${dns}]`);
-  if (o.junk) {
-    lines.push('  amnezia-wg-option:');
-    lines.push(`    jc: ${o.junk.jc}`);
-    lines.push(`    jmin: ${o.junk.jmin}`);
-    lines.push(`    jmax: ${o.junk.jmax}`);
-    lines.push('    s1: 0');
-    lines.push('    s2: 0');
-    lines.push('    s3: 0');
-    lines.push('    s4: 0');
-    lines.push('    h1: 1');
-    lines.push('    h2: 2');
-    lines.push('    h3: 3');
-    lines.push('    h4: 4');
-  }
   lines.push('');
   return lines.join('\n');
 }
